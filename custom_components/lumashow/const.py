@@ -6,7 +6,7 @@ from typing import Final
 
 DOMAIN: Final = "lumashow"
 # The version this integration reports in its hello (the manifest's: a test holds them together).
-VERSION: Final = "0.3.3"
+VERSION: Final = "0.3.4"
 
 NAME: Final = "LumaShow"
 

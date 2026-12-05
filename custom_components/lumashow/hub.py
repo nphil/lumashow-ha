@@ -156,6 +156,7 @@ class Hub:
         self._structure: str = ""
         self._dirty: set[str] = set()
         self._flush_handle: asyncio.TimerHandle | None = None
+        self._flushing: asyncio.Task[Any] | None = None
         self._resnap_handle: asyncio.TimerHandle | None = None
         self._camera_handle: asyncio.TimerHandle | None = None
         self._last_push_signal = -LAST_PUSH_EVERY  # so the first push is shown even on a machine that was started less than a minute ago
@@ -321,6 +322,7 @@ class Hub:
             if handle:
                 handle.cancel()
         self._flush_handle = self._camera_handle = None
+        self._flushing = None
         for task in list(self._tasks):
             task.cancel()
         if was:
@@ -602,14 +604,28 @@ class Hub:
     @callback
     def _state_event(self, event: Event) -> None:
         self._dirty.add(event.data["entity_id"])
-        if self._flush_handle is None and self.connected and not self._stopping:
-            self._flush_handle = self.hass.loop.call_later(PUSH_DEBOUNCE, self._flush_due)
+        if self._flush_handle is None and self._flushing is None and self.connected and not self._stopping:
+            self._push_now()
+
+    def _push_now(self) -> None:
+        """Sends what changed at once and holds the next send back for PUSH_DEBOUNCE: a change after a quiet moment is on its way without a wait, a
+        burst goes as the one send that ends the window (at most 1 / PUSH_DEBOUNCE sends a second)."""
+        self._flush_handle = self.hass.loop.call_later(PUSH_DEBOUNCE, self._window_over)
+        self._flushing = self._spawn(self._flush(), "lumashow update")
+        self._flushing.add_done_callback(self._flush_done)
 
     @callback
-    def _flush_due(self) -> None:
+    def _window_over(self) -> None:
         self._flush_handle = None
-        if self.connected:
-            self._spawn(self._flush(), "lumashow update")
+        if self._dirty and self.connected and not self._stopping and self._flushing is None:
+            self._push_now()
+
+    @callback
+    def _flush_done(self, _task: asyncio.Future[Any]) -> None:
+        # a send that outlasted its window leaves what changed meanwhile to this one, so two sends never overlap and none is lost
+        self._flushing = None
+        if self._dirty and self._flush_handle is None and self.connected and not self._stopping:
+            self._push_now()
 
     async def _flush(self) -> None:
         """What changed since the last push, as updates (an entity whose pushed values are the same is not sent)."""

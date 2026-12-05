@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.4
+
+A change in Home Assistant reaches a LumaTV at once. The first change after a quiet moment is sent as it happens (it waited a quarter of a second before), and what changes in the quarter second after it goes as one more send, so a burst is at most four sends a second and the last value always arrives. A send that is still on its way when the next is due is followed by it, never joined by it.
+
+The weather module's snapshot says where home is (0.3.3, which had no release of its own).
+
 ## 0.3.3
 
 Module `weather`'s snapshot says where home is (`home`, to two decimals), so a LumaTV that takes its weather from this module needs no Home Assistant token and still places the sunrise, the sunset and the radar map.

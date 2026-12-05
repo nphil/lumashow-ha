@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import asyncio
 import json
+import time
 from pathlib import Path
 
+import pytest
 from homeassistant.config_entries import ConfigEntryDisabler, ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import area_registry as ar
@@ -19,6 +21,7 @@ from custom_components.lumashow.const import (
     OPT_ENTITIES,
     OPT_FORWARD_NOTIFICATIONS,
     OPT_SHARE_STREAMS,
+    PUSH_DEBOUNCE,
 )
 
 from .conftest import entry_data, setup
@@ -135,6 +138,90 @@ async def test_a_change_of_state_is_pushed_once_and_a_rewrite_of_the_same_value_
     hass.states.async_set("sensor.power", "12", {"unit_of_measurement": "W", "internal_counter": 7})
     await asyncio.sleep(0.5)
     assert len(session.kinds("states", "update")) == count
+
+
+async def test_the_first_change_after_a_quiet_moment_is_sent_at_once(hass: HomeAssistant, show: FakeShow, entry: MockConfigEntry) -> None:
+    hass.states.async_set("sensor.power", "10")
+    hass.config_entries.async_update_entry(entry, options={OPT_ENTITIES: ["sensor.power"]})
+    await setup(hass, entry)
+    session = await show.wait_session()
+    await snapshot_of(session)
+    await asyncio.sleep(PUSH_DEBOUNCE * 2)
+    began = time.monotonic()
+    hass.states.async_set("sensor.power", "11")
+    await session.wait(lambda m: m["m"] == "states" and m["t"] == "update" and m["entities"][0]["state"] == "11")
+    assert time.monotonic() - began < PUSH_DEBOUNCE / 2, "no wait before the first change goes"
+
+
+async def test_a_burst_goes_as_one_send_that_ends_the_window_and_the_last_value_arrives(
+    hass: HomeAssistant, show: FakeShow, entry: MockConfigEntry
+) -> None:
+    hass.states.async_set("sensor.power", "0")
+    hass.config_entries.async_update_entry(entry, options={OPT_ENTITIES: ["sensor.power"]})
+    await setup(hass, entry)
+    session = await show.wait_session()
+    await snapshot_of(session)
+    await asyncio.sleep(PUSH_DEBOUNCE * 2)
+    count = len(session.kinds("states", "update"))
+    for value in range(1, 21):
+        hass.states.async_set("sensor.power", str(value))
+        await asyncio.sleep(0.01)
+    await session.wait(lambda m: m["m"] == "states" and m["t"] == "update" and m["entities"][0]["state"] == "20")
+    await asyncio.sleep(PUSH_DEBOUNCE * 2)
+    sent = session.kinds("states", "update")[count:]
+    assert sent[-1]["entities"][0]["state"] == "20", "the last change is not lost"
+    assert len(sent) <= 3, f"a 0.2 s burst is the first change and what the window held, not {len(sent)} sends"
+
+
+async def test_a_change_that_lands_while_a_send_is_on_its_way_is_sent_after_it_and_never_alongside(
+    hass: HomeAssistant, show: FakeShow, entry: MockConfigEntry, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    hass.states.async_set("sensor.a", "0")
+    hass.states.async_set("sensor.b", "0")
+    hass.config_entries.async_update_entry(entry, options={OPT_ENTITIES: ["sensor.a", "sensor.b"]})
+    hub = await setup(hass, entry)
+    session = await show.wait_session()
+    await snapshot_of(session)
+    real, running, most, slow = hub._send, 0, 0, [True]
+
+    async def send(message):
+        nonlocal running, most
+        if message.get("t") != "update":
+            return await real(message)
+        running += 1
+        most = max(most, running)
+        try:
+            if slow:
+                slow.clear()
+                await asyncio.sleep(PUSH_DEBOUNCE * 3)  # longer than the window
+            return await real(message)
+        finally:
+            running -= 1
+
+    monkeypatch.setattr(hub, "_send", send)
+    hass.states.async_set("sensor.a", "1")
+    await asyncio.sleep(PUSH_DEBOUNCE * 1.5)  # the first send is still on its way, and its window is over
+    hass.states.async_set("sensor.b", "1")
+    await session.wait(
+        lambda m: m["m"] == "states" and m["t"] == "update" and m["entities"][0]["id"] == "sensor.b" and m["entities"][0]["state"] == "1", timeout=5
+    )
+    assert most == 1, "two sends never run together"
+
+
+async def test_losing_the_show_cancels_the_window_and_what_waits_in_it(hass: HomeAssistant, show: FakeShow, entry: MockConfigEntry) -> None:
+    hass.states.async_set("sensor.power", "0")
+    hass.config_entries.async_update_entry(entry, options={OPT_ENTITIES: ["sensor.power"]})
+    hub = await setup(hass, entry)
+    first = await show.wait_session()
+    await snapshot_of(first)
+    hass.states.async_set("sensor.power", "1")
+    hass.states.async_set("sensor.power", "2")
+    assert hub._flush_handle is not None, "the window is open"
+    handle = hub._flush_handle
+    first.writer.close()
+    await first.wait_closed()
+    await show.wait_session(count=2)
+    assert handle.cancelled() and not hub._dirty, "the timer is cancelled and nothing is kept for the next session"
 
 
 async def test_an_entity_that_is_not_shared_is_not_pushed_when_it_changes(hass: HomeAssistant, show: FakeShow, entry: MockConfigEntry) -> None:
