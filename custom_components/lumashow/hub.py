@@ -869,7 +869,7 @@ class Hub:
         text = describe(verb, shared.name, args)
         self.last_action = f"{text}" if code is None else f"{text} (failed: {code})"
         self._save()
-        await self._audit(shared.entity_id, text if code is None else f"tried to {text}: {code}", context)
+        await self.async_audit(shared.entity_id, text if code is None else f"tried to {text}: {code}", context)
         self.hass.bus.async_fire(
             EVENT_ACTION,
             {
@@ -918,10 +918,10 @@ class Hub:
         now = self.clock()
         if now - self._last_refusal_log >= REFUSAL_LOG_EVERY:
             self._last_refusal_log = now
-            await self._audit(first, f"was refused ({refusal.code}): {call.get('verb')}", context)
+            await self.async_audit(first, f"was refused ({refusal.code}): {call.get('verb')}", context)
         self.signal()
 
-    async def _audit(self, entity_id: str | None, text: str, context: Context) -> None:
+    async def async_audit(self, entity_id: str | None, text: str, context: Context) -> None:
         """Writes ``<Show>: <text>`` in the logbook, against the entity."""
         if not self.hass.services.has_service("logbook", "log"):
             return

@@ -6,7 +6,7 @@ from typing import Final
 
 DOMAIN: Final = "lumashow"
 # The version this integration reports in its hello (the manifest's: a test holds them together).
-VERSION: Final = "0.3.4"
+VERSION: Final = "0.4.0"
 
 NAME: Final = "LumaShow"
 
@@ -39,6 +39,8 @@ OPT_SHARE_STREAMS: Final = "share_streams"  # camera addresses (may carry a pass
 OPT_SHARE_ALARMS: Final = "share_alarms"  # the alarm clocks: the Show gets and writes the alarms calendar
 OPT_SHARE_WEATHER: Final = "share_weather"  # one weather entity's reading and forecasts, chosen on the device
 OPT_WEATHER_ENTITY: Final = "weather_entity"  # which one (set from the device, never by the form)
+OPT_CALENDARS: Final = "calendars"  # the calendars shared with the device (ticked in the options; none by default)
+OPT_TODO_LISTS: Final = "todo_lists"  # the to-do lists shared with the device (ticked in the options; none by default)
 OPT_CAMERA_EVENTS: Final = "camera_events"  # what the shared cameras' detectors see (person, vehicle, animal, doorbell), as it happens
 
 # Rules (protocol §11).

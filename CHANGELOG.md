@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0
+
+A calendar module and a to-do module: a device can show the events of the calendars you choose and use the to-do lists you choose.
+
+- **Calendars** (module `calendar`, protocol §10e): *Configure › Calendars for the device* ticks the Home Assistant calendars (up to 8; never the alarms' calendar) whose events the device is given, from 35 days back to 400 ahead: title, time, place and description. Read-only. Sent when the device connects, when a calendar changes (at most every three minutes per calendar) and every 15 minutes. Nothing is shared until a calendar is ticked.
+- **To-do lists** (module `todo`, protocol §10f): *Configure › To-do lists for the device* ticks the Home Assistant to-do lists (up to 8) a device shows, and may add to, change, tick and delete from as far as each list allows. Sent when the device connects, when a list changes (at most once a second per list) and every 15 minutes. Changes show in the logbook under the device's name. Nothing is shared until a list is ticked.
+
 ## 0.3.4
 
 A change in Home Assistant reaches a LumaTV at once. The first change after a quiet moment is sent as it happens (it waited a quarter of a second before), and what changes in the quarter second after it goes as one more send, so a burst is at most four sends a second and the last value always arrives. A send that is still on its way when the next is due is followed by it, never joined by it.

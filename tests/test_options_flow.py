@@ -17,6 +17,7 @@ from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.lumashow import selection
 from custom_components.lumashow.const import (
+    OPT_CALENDARS,
     OPT_CAMERA_EVENTS,
     OPT_CONTROL_DOMAINS,
     OPT_ENTITIES,
@@ -28,6 +29,7 @@ from custom_components.lumashow.const import (
     OPT_SHARE_ALARMS,
     OPT_SHARE_STREAMS,
     OPT_SHARE_WEATHER,
+    OPT_TODO_LISTS,
     OPT_UNLOCK_CONFIRM_ONLY,
 )
 from custom_components.lumashow.pin import matches as pin_matches
@@ -37,7 +39,20 @@ from .conftest import setup
 from .fake_show import FakeShow
 from .test_hub import snapshot_of
 
-MENU = ["pick_area", "pick_device", "pick_type", "pick_entities", "copy_assist", "control", "sensitive", "pin", "extras", "save"]
+MENU = [
+    "pick_area",
+    "pick_device",
+    "pick_type",
+    "pick_entities",
+    "copy_assist",
+    "control",
+    "sensitive",
+    "pin",
+    "extras",
+    "calendars",
+    "todo_lists",
+    "save",
+]
 
 
 def house(hass: HomeAssistant) -> dict[str, str]:
@@ -388,6 +403,27 @@ async def test_the_extras_are_off_until_turned_on(hass: HomeAssistant, entry: Mo
     data = await save(hass, result)
     assert data[OPT_FORWARD_NOTIFICATIONS] is True and data[OPT_SHARE_STREAMS] is False and data[OPT_SHARE_ALARMS] is False
     assert data[OPT_CAMERA_EVENTS] is False and data[OPT_UNLOCK_CONFIRM_ONLY] is False
+
+
+async def test_calendars_are_ticked_for_the_device_and_the_alarms_calendar_is_never_offered(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+    hass.states.async_set("calendar.family", "off", {"friendly_name": "Family"})
+    result = await start(hass, entry)
+    result = await go(hass, result, "calendars")
+    assert result["step_id"] == "calendars" and result["data_schema"].schema[OPT_CALENDARS].config["exclude_entities"] == ["calendar.lumashow_alarms"]
+    with pytest.raises(InvalidData):
+        await hass.config_entries.options.async_configure(result["flow_id"], {OPT_CALENDARS: ["calendar.family", "calendar.lumashow_alarms"]})
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {OPT_CALENDARS: ["calendar.family", "calendar.family"]})
+    assert said(result).startswith("1 calendars for the device.")
+    assert (await save(hass, result))[OPT_CALENDARS] == ["calendar.family"]
+
+
+async def test_todo_lists_are_ticked_for_the_device(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+    hass.states.async_set("todo.groceries", "0", {"friendly_name": "Groceries"})
+    result = await start(hass, entry)
+    result = await go(hass, result, "todo_lists")
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {OPT_TODO_LISTS: ["todo.groceries", "todo.groceries"]})
+    assert said(result).startswith("1 to-do lists for the device.")
+    assert (await save(hass, result))[OPT_TODO_LISTS] == ["todo.groceries"]
 
 
 async def test_saving_reloads_the_entry_and_the_show_is_given_what_was_picked(hass: HomeAssistant, show: FakeShow, entry: MockConfigEntry) -> None:

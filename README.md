@@ -47,6 +47,8 @@ On the LumaShow entry press **Configure**. The first line always says what you h
 | *What the Show may control* | Tick the kinds of thing it may act on; hold single entities read-only. |
 | *Sensitive actions*, *PIN* | Only if you want them (see below). |
 | *Notifications, cameras and alarms* | What else the Show is given. All off by default. |
+| *Calendars for the device* | Tick the calendars (Google, iCloud, Outlook, Local Calendar) whose events a LumaTV shows. None by default; see *Calendars*. |
+| *To-do lists for the device* | Tick the to-do lists a wall's Family Hub shows and may change. None by default; see *To-do lists*. |
 | *Save* | Applies it. No restart. |
 
 At most 256 entities per Show.
@@ -101,6 +103,24 @@ Shows that share alarms keep their alarm clocks in step through one calendar. On
 3. On each Show's entry: *Configure › Notifications, cameras and alarms › **Share alarms***.
 
 An alarm made on one Show is then on the others, and you can make or change one in Home Assistant's calendar: the title is the name, `(off) ` in front switches it off everywhere, and the first lines of the description may be `volume: 60`, `sound: dawn` and `ring: one` (only the nearest Show rings; the others wait a minute and ring only if nobody stopped it). If you and a Show change the same thing at the same time, your edit in the calendar wins. An alarm answered on a Show is also the event `lumashow_alarm` (`kind: answered`), so an automation can ring a speaker or a phone as a backup. The protocol is in [`docs/protocol.md`](docs/protocol.md) §10.
+
+## Calendars
+
+A device that draws a calendar (a LumaTV) can show the events of calendars you choose. Once:
+
+1. Add the calendars to Home Assistant with its own integrations (*Settings › Devices & services*: Google Calendar, CalDAV for iCloud, Microsoft 365 or Outlook, Local Calendar, ...). Home Assistant is the one place the calendars live; the device never signs in anywhere.
+2. On the device's entry: *Configure › **Calendars for the device***, tick the calendars (at most 8; the *LumaShow alarms* calendar is never offered), *Save*.
+
+The device gets the events from 35 days back to 400 days ahead (title, time, place, description) and cannot change them: add or change an event in Home Assistant. Home Assistant sends a calendar's events when the device connects, when the calendar changes (at most once every three minutes per calendar) and every 15 minutes. The protocol is in [`docs/protocol.md`](docs/protocol.md) §10e.
+
+## To-do lists
+
+A device that draws lists (a wall's Family Hub) can show the to-do lists you choose, and add, change, tick and delete their items. Once:
+
+1. Add the lists to Home Assistant with its own integrations (*Settings › Devices & services*: Local to-do, Google Tasks, CalDAV, ...).
+2. On the device's entry: *Configure › **To-do lists for the device***, tick the lists (at most 8), *Save*.
+
+The device gets the items of those lists only (text, done, due date, note) and can change them only as far as each list itself can. Changes go through Home Assistant's `todo` services and show in the logbook under the device's name. Home Assistant sends a list when the device connects, when the list changes (at most once a second per list) and every 15 minutes. The protocol is in [`docs/protocol.md`](docs/protocol.md) §10f.
 
 ## Privacy and security
 

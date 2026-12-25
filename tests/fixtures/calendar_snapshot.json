@@ -1,0 +1,117 @@
+{
+ "note": "What Home Assistant's calendar entities hand over (CalendarEvent.as_dict) and what module calendar sends of them: the same file is the LumaTV helper's fixture (helper/app/tests/fixtures/ha_calendar_snapshot.json).",
+ "raw": [
+  {
+   "start": "2026-12-05T10:30:00-05:00",
+   "end": "2026-12-05T11:30:00-05:00",
+   "summary": "Dentist",
+   "description": "Bring the forms.\nSecond floor.",
+   "location": "12 Oak St",
+   "uid": "a1@google.com",
+   "all_day": false,
+   "status": "confirmed"
+  },
+  {
+   "start": "2026-12-03",
+   "end": "2026-12-04",
+   "summary": "Trash day",
+   "uid": "b2@google.com",
+   "all_day": true
+  },
+  {
+   "start": "2026-12-24",
+   "end": "2026-12-27",
+   "summary": "Grandma visits",
+   "description": "Flight lands 6 pm",
+   "uid": "c3@google.com",
+   "all_day": true
+  },
+  {
+   "start": "2026-12-07T18:00:00-05:00",
+   "end": "2026-12-07T19:00:00-05:00",
+   "summary": "Piano",
+   "uid": "d4@google.com",
+   "recurrence_id": "20261207T180000",
+   "rrule": "FREQ=WEEKLY;BYDAY=MO",
+   "all_day": false
+  },
+  {
+   "start": "2026-12-14T18:00:00-05:00",
+   "end": "2026-12-14T19:00:00-05:00",
+   "summary": "Piano",
+   "uid": "d4@google.com",
+   "recurrence_id": "20261214T180000",
+   "rrule": "FREQ=WEEKLY;BYDAY=MO",
+   "all_day": false
+  },
+  {
+   "start": "2026-12-10T09:00:00-05:00",
+   "end": "2026-12-10T10:00:00-05:00",
+   "summary": "Called off",
+   "uid": "e5@google.com",
+   "all_day": false,
+   "status": "cancelled"
+  },
+  {
+   "start": "2026-12-08T20:00:00-05:00",
+   "end": "2026-12-08T22:30:00-05:00",
+   "summary": "Book club at Jo's",
+   "location": "Jo's place",
+   "uid": "f6@google.com",
+   "all_day": false
+  },
+  {
+   "start": "not a time",
+   "end": "2026-12-08",
+   "summary": "Broken"
+  }
+ ],
+ "snapshot": [
+  {
+   "id": "b2@google.com|2026-12-03",
+   "title": "Trash day",
+   "start": "2026-12-03",
+   "end": "2026-12-04",
+   "all_day": true
+  },
+  {
+   "id": "a1@google.com|2026-12-05T10:30:00-05:00",
+   "title": "Dentist",
+   "start": "2026-12-05T10:30:00-05:00",
+   "end": "2026-12-05T11:30:00-05:00",
+   "all_day": false,
+   "place": "12 Oak St",
+   "note": "Bring the forms.\nSecond floor."
+  },
+  {
+   "id": "d4@google.com|2026-12-07T18:00:00-05:00",
+   "title": "Piano",
+   "start": "2026-12-07T18:00:00-05:00",
+   "end": "2026-12-07T19:00:00-05:00",
+   "all_day": false
+  },
+  {
+   "id": "f6@google.com|2026-12-08T20:00:00-05:00",
+   "title": "Book club at Jo's",
+   "start": "2026-12-08T20:00:00-05:00",
+   "end": "2026-12-08T22:30:00-05:00",
+   "all_day": false,
+   "place": "Jo's place"
+  },
+  {
+   "id": "d4@google.com|2026-12-14T18:00:00-05:00",
+   "title": "Piano",
+   "start": "2026-12-14T18:00:00-05:00",
+   "end": "2026-12-14T19:00:00-05:00",
+   "all_day": false
+  },
+  {
+   "id": "c3@google.com|2026-12-24",
+   "title": "Grandma visits",
+   "start": "2026-12-24",
+   "end": "2026-12-27",
+   "all_day": true,
+   "note": "Flight lands 6 pm"
+  }
+ ]
+}

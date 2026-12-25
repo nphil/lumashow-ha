@@ -282,6 +282,65 @@ internet for it.
 | `refresh` | device → integration | asks for `snapshot` again. |
 | `failed` | integration → device | `op`, `code`, `message`. |
 
+## 10e. `calendar` (module version 1)
+
+The events of the calendars the person shared with a device, for a device that draws a calendar (a LumaTV's Home card and calendar page). **Offered only when the
+person ticked at least one calendar for that device** (*Calendars for the device* in the options of its entry; none by default, at most 8) and only while the device
+registered a handler. The person chooses in Home Assistant, never on the device: the device gets no list of the other calendars and has no message that changes the choice. It is
+**read-only**: nothing here adds, changes or deletes an event. The calendars are Home Assistant's own `calendar.*` entities (Google, iCloud, Outlook, Local Calendar, ...);
+`calendar.lumashow_alarms` (§10) is never shared as a calendar. The device needs no account, no address and no token.
+
+| Message | Direction | Fields |
+|---|---|---|
+| `list` | integration → device | `calendars`: [`id` (the calendar entity), `name`] in the order the person ticked them. Sent when the session begins and after a `list` request. |
+| `snapshot` | integration → device | `calendar`, `rev`, `part`, `more`, `available`, `name`, `at` (seconds since the epoch of the send), `from`, `to` (the window the calendar was read in, seconds since the epoch: 35 days back to 400 days ahead of the send), `events` (one part). |
+| `refresh` | device → integration | `calendar` (an entity of `list`; absent: all of them) asks for `snapshot` again, answered at most every 30 s per calendar. |
+
+A calendar's events are **one set**, sent in parts when they do not fit a message (each part at most 32 KiB): the parts of one send share `rev` and count `part` from 0, and the part with
+`more: false` ends it. The device replaces that calendar's events when the last part arrives, drops a half-received set after 10 s, and keeps what it had until then. A device keeps
+every other calendar as it was. `available: false` (the entity is not there or cannot be read; no `events`, `from`, `to`) means *the device keeps what it has and may say it is stale*: nothing
+is to be believed deleted.
+
+An event is `id` (a calendar's `uid` and the start: two occurrences of one series are two events, whatever the calendar's own ids), `title` (at most 200 characters), `start`, `end`,
+`all_day`, and, when the event has them, `place` (at most 200) and `note` (the description, at most 500). `start` and `end` are what Home Assistant gives: an ISO 8601 date-time with
+its offset for a timed event, a date (`2026-12-24`) for an all-day event, whose `end` is the day after its last day. Events are in the order they start, at most 1,500 a calendar (the oldest are
+left out); a cancelled event, and one with no usable time, is not sent.
+
+**When it is sent.** At the session's start; when Home Assistant says the calendar's events changed (at most one send per calendar every three minutes: the last change within it is sent when the
+three minutes are over); when the device asks; and every 15 minutes (the window moves with the days, and an integration that polls a remote account can change a calendar without any
+notice). A snapshot with the same events as the last one sent is not sent again, unless the device asked.
+
+## 10f. `todo` (module version 1)
+
+The to-do lists the person shared with a device, for a device that draws lists (a wall's Family Hub). **Offered only when the person ticked at least one list for that
+device** (*To-do lists for the device* in the options of its entry; none by default, at most 8) and only while the device registered a handler. The person chooses in Home
+Assistant, never on the device: the device gets no list of the others. The lists are Home Assistant's own `todo.*` entities. On a ticked list the device may add, change, tick and
+delete items, as far as the list itself can (`can`).
+
+| Message | Direction | Fields |
+|---|---|---|
+| `list` | integration → device | `lists`: [`id` (the to-do entity), `name`] in the order the person ticked them. Sent when the session begins and after a `list` request. |
+| `snapshot` | integration → device | `list`, `rev`, `part`, `more`, `available`, `name`, `at` (seconds since the epoch of the send), `can` (of `add`, `edit`, `delete`, `due`), `items` (one part). |
+| `refresh` | device → integration | `list` (an entity of `list`; absent: all of them) asks for `snapshot` again, answered at most every 10 s per list. |
+| `change` | device → integration | `op` (a number of the device's), `list`, `do`: `add` {`text`, `due`?}, `edit` {`id`, `text`?, `done`?, `due`?}, `delete` {`id`}. |
+| `result` | integration → device | `op`, `ok`, `error`? (one sentence a person can read). |
+
+Parts, `rev` and half-received sets work as in §10e, and so does `available: false` (the list is not there or cannot be read; no `can`, `items`, `part`, `more`): the device keeps what it has.
+
+An item is `id` (the list's `uid`), `text` (at most 200 characters), `done`, and, when it has them, `due` (a date, or an ISO 8601 date-time with its offset) and `note` (at most 500; read only).
+Items are in the list's own order, at most 500 a list: finished ones are left out first, the earliest first. An item without a `uid` is not sent.
+
+`can`: `add`, `edit` (which includes ticking) and `delete` are what the list's entity supports; `due` means it keeps due dates. A `due` in `add` or `edit` is a date or a date-time with its
+offset; a list that keeps only one of the two refuses the other. `"due": null` in `edit` removes the due date. The `text` of `add` and `edit` is 1 to 200 characters once trimmed: longer is
+refused, not cut.
+
+A `change` to a list that is not ticked, to an item that is not on the list, or that the list cannot do, is answered with `ok: false`, and so is one Home Assistant refuses or does not finish in 10 s.
+A change is made by Home Assistant's services (`todo.add_item`, `todo.update_item`, `todo.remove_item`) and written in the logbook under the device's name. After a change the new snapshot follows
+by itself (it may arrive before or after `result`): the device believes the snapshot, not its own change.
+
+**When it is sent.** At the session's start; when Home Assistant says the list changed, went away or came back (at most one send a second per list: what the list holds when the second is over is
+what is sent); when the device asks; and every 15 minutes. A snapshot with the same items as the last one sent is not sent again, unless the device asked.
+
 ## 11. Who decides what (the rules both ends must keep)
 
 1. The **integration** decides every action: entity shared with this Show, control allowed, verb in §6, args in range, not paused, rate limit (10 calls in 10 s per Show), sensitive rules.

@@ -12,11 +12,15 @@ from homeassistant.core import Event, HomeAssistant
 
 from .alarms import MODULE as ALARMS
 from .alarms import AlarmsModule
+from .calendar import MODULE as CALENDAR
+from .calendar import CalendarModule
 from .camera_events import MODULE as CAMERA_EVENTS
 from .camera_events import CameraEventsModule
 from .camera_live import MODULE as CAMERA_LIVE
 from .camera_live import CameraLiveModule
 from .hub import Hub, module_handlers
+from .todo import MODULE as TODO
+from .todo import TodoModule
 from .weather import MODULE as WEATHER
 from .weather import WeatherModule
 
@@ -35,6 +39,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: LumaShowConfigEntry) -> 
     module_handlers(hass).setdefault(CAMERA_LIVE, CameraLiveModule(hass))
     # The owner of module `weather` (one weather entity's reading and forecasts, chosen on the device): runs only while a device shares it.
     module_handlers(hass).setdefault(WEATHER, WeatherModule(hass))
+    # The owner of module `calendar` (the events of the calendars the person shared with a device): runs only while a device shares some.
+    module_handlers(hass).setdefault(CALENDAR, CalendarModule(hass))
+    # The owner of module `todo` (the to-do lists the person shared with a device, which it may change): runs only while a device shares some.
+    module_handlers(hass).setdefault(TODO, TodoModule(hass))
     hub = Hub(hass, entry)
     await hub.async_start()
     entry.runtime_data = hub

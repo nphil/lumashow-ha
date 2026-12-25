@@ -60,6 +60,8 @@
           "sensitive": "Sensitive actions (locks, alarm, gates)",
           "pin": "PIN",
           "extras": "Notifications, cameras and alarms",
+          "calendars": "Calendars for the device",
+          "todo_lists": "To-do lists for the device",
           "save": "Save"
         }
       },
@@ -130,6 +132,20 @@
           "current_pin": "Current PIN",
           "new_pin": "New PIN (4 to 8 digits)",
           "confirm_pin": "New PIN again"
+        }
+      },
+      "calendars": {
+        "title": "Calendars for the device",
+        "description": "The device (a LumaTV) shows the events of the calendars you tick here, from 35 days back to 400 days ahead, and cannot change them. Home Assistant's own calendars only (Google, iCloud, Outlook, Local Calendar): add them under Settings, Devices & services. At most {most}. The LumaShow alarms calendar is never offered. Nothing is shared until you tick one.",
+        "data": {
+          "calendars": "Calendars to show on the device"
+        }
+      },
+      "todo_lists": {
+        "title": "To-do lists for the device",
+        "description": "The device (a wall's Family Hub) shows the items of the lists you tick here and can add, change, tick and delete them, as far as the list allows. Home Assistant's own to-do lists (Local to-do, Google Tasks, CalDAV and others): add them under Settings, Devices & services. At most {most}. Nothing is shared until you tick one.",
+        "data": {
+          "todo_lists": "To-do lists to show on the device"
         }
       },
       "extras": {

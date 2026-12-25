@@ -22,6 +22,9 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import selector
 from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 
+from .alarms import CALENDAR_ENTITY as ALARMS_CALENDAR
+from .calendar import MAX_CALENDARS
+from .calendar import shared as shared_calendars
 from .channel import AuthError, Channel, ChannelError, probe
 from .const import (
     CONF_ESPHOME_ENTRY,
@@ -36,6 +39,7 @@ from .const import (
     KEY_SOURCE_ESPHOME,
     KEY_SOURCE_MANUAL,
     MAX_ENTITIES,
+    OPT_CALENDARS,
     OPT_CAMERA_EVENTS,
     OPT_CONTROL_DOMAINS,
     OPT_ENTITIES,
@@ -47,6 +51,7 @@ from .const import (
     OPT_SHARE_ALARMS,
     OPT_SHARE_STREAMS,
     OPT_SHARE_WEATHER,
+    OPT_TODO_LISTS,
     OPT_UNLOCK_CONFIRM_ONLY,
 )
 from .pin import matches as pin_matches
@@ -63,6 +68,8 @@ from .selection import (
     pick_by_type,
     summary,
 )
+from .todo import MAX_LISTS
+from .todo import shared as shared_todo_lists
 
 ESPHOME_DOMAIN = "esphome"
 
@@ -315,6 +322,8 @@ class LumaShowOptionsFlow(OptionsFlowWithReload):
                 "sensitive",
                 "pin",
                 "extras",
+                "calendars",
+                "todo_lists",
                 "save",
             ],
             description_placeholders={"summary": text},
@@ -514,6 +523,42 @@ class LumaShowOptionsFlow(OptionsFlowWithReload):
         schema[vol.Optional("confirm_pin", default="")] = password
         return self.async_show_form(
             step_id="pin", data_schema=vol.Schema(schema), errors=errors, description_placeholders={"set": "set" if has_pin else "not set"}
+        )
+
+    async def async_step_calendars(self, user_input: dict[str, Any] | None = None) -> Any:
+        if user_input is not None:
+            chosen = shared_calendars({OPT_CALENDARS: user_input.get(OPT_CALENDARS) or []})
+            self.draft[OPT_CALENDARS] = chosen
+            self._note = f"{len(chosen)} calendars for the device." if chosen else "No calendar for the device."
+            return await self.async_step_init()
+        return self.async_show_form(
+            step_id="calendars",
+            data_schema=vol.Schema(
+                {
+                    vol.Optional(OPT_CALENDARS, default=shared_calendars(self.draft)): selector.EntitySelector(
+                        selector.EntitySelectorConfig(domain="calendar", multiple=True, exclude_entities=[ALARMS_CALENDAR])
+                    )
+                }
+            ),
+            description_placeholders={"most": str(MAX_CALENDARS)},
+        )
+
+    async def async_step_todo_lists(self, user_input: dict[str, Any] | None = None) -> Any:
+        if user_input is not None:
+            chosen = shared_todo_lists({OPT_TODO_LISTS: user_input.get(OPT_TODO_LISTS) or []})
+            self.draft[OPT_TODO_LISTS] = chosen
+            self._note = f"{len(chosen)} to-do lists for the device." if chosen else "No to-do list for the device."
+            return await self.async_step_init()
+        return self.async_show_form(
+            step_id="todo_lists",
+            data_schema=vol.Schema(
+                {
+                    vol.Optional(OPT_TODO_LISTS, default=shared_todo_lists(self.draft)): selector.EntitySelector(
+                        selector.EntitySelectorConfig(domain="todo", multiple=True)
+                    )
+                }
+            ),
+            description_placeholders={"most": str(MAX_LISTS)},
         )
 
     async def async_step_extras(self, user_input: dict[str, Any] | None = None) -> Any:
