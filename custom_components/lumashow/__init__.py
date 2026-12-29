@@ -18,19 +18,25 @@ from .camera_events import MODULE as CAMERA_EVENTS
 from .camera_events import CameraEventsModule
 from .camera_live import MODULE as CAMERA_LIVE
 from .camera_live import CameraLiveModule
+from .chores import ChoreBook, is_chores
 from .hub import Hub, module_handlers
-from .todo import MODULE as TODO
-from .todo import TodoModule
+from .todo_lists import MODULE as TODO
+from .todo_lists import TodoModule, async_reshare
 from .weather import MODULE as WEATHER
 from .weather import WeatherModule
 
 PLATFORMS = [Platform.BINARY_SENSOR, Platform.NOTIFY, Platform.SENSOR, Platform.SWITCH]
 
+# The *Chores* entry has the list and nothing else.
+CHORES_PLATFORMS = [Platform.TODO]
+
 type LumaShowConfigEntry = ConfigEntry[Hub]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: LumaShowConfigEntry) -> bool:
-    """Starts the hub (it connects by itself, and again whenever the Show is not there) and the entities."""
+    """Starts the hub (it connects by itself, and again whenever the Show is not there) and the entities; for the *Chores* entry, the list."""
+    if is_chores(entry):
+        return await _async_setup_chores(hass, entry)
     # The owner of module `alarms` (the alarm clocks of several Shows): one for every Show; it runs only while a Show shares alarms.
     module_handlers(hass).setdefault(ALARMS, AlarmsModule(hass))
     # The owner of module `camera_events` (what a shared camera's detectors see, for a pop-up): runs only while a device shares them.
@@ -56,8 +62,36 @@ async def async_setup_entry(hass: HomeAssistant, entry: LumaShowConfigEntry) -> 
     return True
 
 
+async def _async_setup_chores(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    book = ChoreBook(hass, entry)
+    entry.runtime_data = book
+    await book.async_start()
+
+    async def _changed(hass: HomeAssistant, entry: ConfigEntry) -> None:
+        # A chore added, changed or removed, or other displays chosen: nothing is reloaded that need not be.
+        book.rules_changed()
+        async_reshare(hass)
+
+    entry.async_on_unload(entry.add_update_listener(_changed))
+    await hass.config_entries.async_forward_entry_setups(entry, CHORES_PLATFORMS)
+    async_reshare(hass)
+    return True
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    if is_chores(entry):
+        async_reshare(hass)
+
+
 async def async_unload_entry(hass: HomeAssistant, entry: LumaShowConfigEntry) -> bool:
     """Unloading (disabling the entry, reloading it, removing it) cuts the Show off: it is told, and drops everything at once."""
+    if is_chores(entry):
+        unloaded = await hass.config_entries.async_unload_platforms(entry, CHORES_PLATFORMS)
+        if unloaded:
+            await entry.runtime_data.async_stop()
+            if entry.disabled_by:
+                async_reshare(hass)
+        return unloaded
     unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unloaded:
         await entry.runtime_data.async_stop("disabled" if entry.disabled_by else "unloaded")

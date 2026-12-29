@@ -3,29 +3,31 @@
 from __future__ import annotations
 
 import json
+from datetime import timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
 from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse
-from pytest_homeassistant.common import MockConfigEntry
+from homeassistant.util import dt as dt_util
+from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 
 from custom_components.lumashow.const import OPT_SHARE_WEATHER, OPT_WEATHER_ENTITY
-from custom_components.lumashow.weather import MAX_DAYS, MAX_HOURS, WeatherModule, entries_of, home_of, reading_of
+from custom_components.lumashow.weather import DEBOUNCE, MAX_DAYS, MAX_HOURS, WeatherModule, entries_of, home_of, reading_of
 
 ENTITY = "weather.pirate_weather"
 
 
 class FakeHub:
     def __init__(self, hass: HomeAssistant, *, sharing: bool = True, entity: str | None = ENTITY) -> None:
+        self.hass = hass
         self.name = "Living Room TV"
         self.entry = MockConfigEntry(
             domain="lumashow", data={}, options={OPT_SHARE_WEATHER: sharing, OPT_WEATHER_ENTITY: entity}, entry_id="entry-tv"
         )
         self.entry.add_to_hass(hass)
         self.sent: list[tuple[str, dict[str, Any]]] = []
-        self.calls: list[str] = []
 
     @property
     def options(self) -> Any:
@@ -37,7 +39,7 @@ class FakeHub:
         return True
 
     def spawn_module_call(self, call: Any, name: str) -> None:
-        self.calls.append(name)
+        self.entry.async_create_task(self.hass, call(), name)
 
     def of(self, kind: str) -> list[dict[str, Any]]:
         return [f for k, f in self.sent if k == kind]
@@ -174,7 +176,13 @@ async def test_a_change_of_the_entity_is_sent_once_after_the_wait_and_a_session_
     hass.states.async_set(ENTITY, "rainy", {"temperature": 62.0})
     hass.states.async_set(ENTITY, "cloudy", {"temperature": 63.0})
     await hass.async_block_till_done()
-    assert watch._due is not None, "the change waits for the next ones"
+    assert len(hub.of("snapshot")) == 1, "the change waits for the next ones"
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=DEBOUNCE + 1))
+    await hass.async_block_till_done()
+    assert [(s["condition"], s["reading"]["temperature"]) for s in hub.of("snapshot")] == [("rainy", 61.0), ("cloudy", 63.0)]
+    hass.states.async_set(ENTITY, "sunny", {"temperature": 64.0})
+    await hass.async_block_till_done()
+    assert watch._due is not None
     await module.async_session(hub, False)  # type: ignore[arg-type]
     assert watch._due is None and watch._unsub == []
 

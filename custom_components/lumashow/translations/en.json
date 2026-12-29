@@ -3,6 +3,13 @@
     "flow_title": "{name}",
     "step": {
       "user": {
+        "title": "Add to LumaShow",
+        "menu_options": {
+          "display": "A display",
+          "chores": "Chores from your devices"
+        }
+      },
+      "display": {
         "title": "Add a LumaShow",
         "description": "Enter the address of the Show on your network. A Show that is on and paired with Home Assistant is found by itself: look under Discovered first.",
         "data": {
@@ -14,9 +21,16 @@
           "port": "Leave it as it is unless you know the Show listens somewhere else."
         }
       },
+      "chores": {
+        "title": "Chores from your devices",
+        "description": "A to-do list named Chores whose items come and go by your devices: a full waste drawer adds one, emptying it ticks it. Displays with a wall's chore wheel show them there.\n\nWhich displays get the list? You can change this later under Configure.",
+        "data": {
+          "displays": "Displays"
+        }
+      },
       "discovery_confirm": {
         "title": "Add {name}?",
-        "description": "{name} ({host}) is on your network and can share its screen with Home Assistant.\n\nNothing is shared until you choose what the Show is given (Configure, after you add it). If you have added this Show's ESPHome device, its key is used and you type nothing."
+        "description": "{name} ({host}) is on your network and can share its screen with Home Assistant.\n\nNothing is shared until you choose what the Show is given (Configure, after you add it), except calendars: if you chose calendars for another LumaShow device, this one starts with the same. If you have added this Show's ESPHome device, its key is used and you type nothing."
       },
       "key": {
         "title": "The key of {name}",
@@ -39,7 +53,7 @@
       "invalid_key": "A key is 44 characters: letters, digits, + / and an = at the end."
     },
     "abort": {
-      "already_configured": "This Show is already added.",
+      "already_configured": "This is already added.",
       "cannot_connect": "The Show cannot be reached. Is it on, and is the LumaShow integration on in its Settings?",
       "not_lumashow": "That is not a LumaShow device.",
       "reauth_successful": "The Show accepts the key again."
@@ -136,7 +150,7 @@
       },
       "calendars": {
         "title": "Calendars for the device",
-        "description": "The device (a LumaTV) shows the events of the calendars you tick here, from 35 days back to 400 days ahead, and cannot change them. Home Assistant's own calendars only (Google, iCloud, Outlook, Local Calendar): add them under Settings, Devices & services. At most {most}. The LumaShow alarms calendar is never offered. Nothing is shared until you tick one.",
+        "description": "The device shows the events of the calendars you tick here, from 35 days back to 400 days ahead, and cannot change them. Home Assistant's own calendars only (Google, iCloud, Outlook, Local Calendar): add them under Settings, Devices & services. At most {most}. The LumaShow alarms calendar is never offered. Only the calendars ticked here are shared; a device you add later starts with the same ones.",
         "data": {
           "calendars": "Calendars to show on the device"
         }
@@ -165,6 +179,13 @@
           "camera_events": "What the shared cameras' detectors see (a person, a vehicle, an animal, a package, a doorbell ring, motion) is sent as it happens, for a pop-up on a TV or a card on a Show, and a device with a video decoder may ask for a shared camera's live stream through Home Assistant (never the camera's own address). Only cameras in the shared list. Off by default.",
           "share_weather": "The device may ask for the list of weather entities and show one of them (its reading and forecasts) on its Home screen. You choose which one on the device, and can take the choice back there. Nothing else about Home Assistant is sent. Off by default.",
           "unlock_confirm_only": "A lock you allowed under Sensitive actions is unlocked when this device asks with a person's confirmation (on a LumaTV: the question answered with the remote), without the PIN. Only the lock's unlock, only from this device, and only that confirmed request: a voice, an assistant, a plugin or an unconfirmed request is still refused, and opening a latch still needs the PIN. With this on, a lock can be allowed under Sensitive actions even before a PIN is set. Off by default."
+        }
+      },
+      "displays": {
+        "title": "Displays for the chores",
+        "description": "Which displays get the list Chores?",
+        "data": {
+          "displays": "Displays"
         }
       }
     },
@@ -199,6 +220,16 @@
         "scripts": "Scripts",
         "automations": "Automations"
       }
+    },
+    "chore_when": {
+      "options": {
+        "auto": "Automatic, by the kind of entity",
+        "on": "It is on",
+        "off": "It is off",
+        "above": "It is above a number",
+        "below": "It is below a number",
+        "is": "It is one of some states"
+      }
     }
   },
   "entity": {
@@ -226,6 +257,64 @@
     "notify": {
       "message": {
         "name": "Message"
+      }
+    }
+  },
+  "config_subentries": {
+    "chore": {
+      "initiate_flow": {
+        "user": "Add chore",
+        "reconfigure": "Change chore"
+      },
+      "entry_type": "Chore",
+      "step": {
+        "user": {
+          "title": "Add a chore",
+          "description": "Ready-made for your devices, or your own."
+        },
+        "own": {
+          "title": "Add a chore",
+          "description": "The chore is on the list while the condition holds, and ticked when it holds no longer. Leave *Due when* on automatic to choose by the kind of entity.",
+          "data": {
+            "name": "Name",
+            "entity_id": "Entity",
+            "when": "Due when",
+            "number": "Number",
+            "states": "States",
+            "minutes": "For how long"
+          },
+          "data_description": {
+            "number": "For above and below: the limit. The chore ends again 5 % past it.",
+            "states": "For an entity with a list of states: which of them make the chore due.",
+            "minutes": "0 for on and off, 10 for numbers when left empty."
+          }
+        },
+        "reconfigure": {
+          "title": "Change the chore",
+          "data": {
+            "name": "Name",
+            "entity_id": "Entity",
+            "when": "Due when",
+            "number": "Number",
+            "states": "States",
+            "minutes": "For how long"
+          },
+          "data_description": {
+            "number": "For above and below: the limit. The chore ends again 5 % past it.",
+            "states": "For an entity with a list of states: which of them make the chore due.",
+            "minutes": "0 for on and off, 10 for numbers when left empty."
+          }
+        }
+      },
+      "error": {
+        "need_name": "Give the chore a name.",
+        "not_on_off": "This entity is not on or off.",
+        "not_a_number": "This entity is not a number.",
+        "need_number": "Say the number.",
+        "need_states": "Say which states make the chore due."
+      },
+      "abort": {
+        "reconfigure_successful": "The chore is changed."
       }
     }
   }

@@ -17,7 +17,7 @@ from homeassistant.exceptions import HomeAssistantError
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.lumashow.const import DOMAIN, OPT_TODO_LISTS
-from custom_components.lumashow.todo import (
+from custom_components.lumashow.todo_lists import (
     MAX_ITEMS,
     MAX_LISTS,
     MIN_GAP,

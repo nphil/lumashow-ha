@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.0
+
+Chores that come by themselves, from the sensors of your devices.
+
+- **Chores from your devices.** A new entry (*Add integration › LumaShow › Chores from your devices*) keeps a to-do list, *Chores*, whose items come and go by your sensors: add a chore per device (ready-made ones for a Litter-Robot), and it is on the list while the condition holds and ticked when it ends. The displays you name have the list without ticking it for each, marked as chores (`"kind": "chores"`, protocol §10f, module version still 1). Adding a LumaShow by hand now asks first: a display, or the chores.
+- **Calendars, chosen once.** A device you add starts with the calendars you chose last for another device, so its calendar works as soon as it is switched on. Change or clear them under *Configure › Calendars for the device*. Everything else still starts with nothing shared.
+- **Weather that changes reaches the device at once.** A change of the weather entity was meant to be sent five seconds later and failed each time (*Task was destroyed but it is pending* in the log), so the device had it with the next regular send, up to 15 minutes later.
+
 ## 0.4.0
 
 A calendar module and a to-do module: a device can show the events of the calendars you choose and use the to-do lists you choose.

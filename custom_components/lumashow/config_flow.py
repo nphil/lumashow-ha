@@ -16,7 +16,7 @@ import binascii
 from typing import Any
 
 import voluptuous as vol
-from homeassistant.config_entries import ConfigFlow, ConfigFlowResult, OptionsFlowWithReload
+from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, ConfigSubentryFlow, OptionsFlow, OptionsFlowWithReload
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import selector
@@ -26,6 +26,8 @@ from .alarms import CALENDAR_ENTITY as ALARMS_CALENDAR
 from .calendar import MAX_CALENDARS
 from .calendar import shared as shared_calendars
 from .channel import AuthError, Channel, ChannelError, probe
+from .chores import CONF_KIND, KIND_CHORES, OPT_DISPLAYS, SUBENTRY_CHORE, UNIQUE_ID, chores_entry, is_chores
+from .chores_flow import ChoresOptionsFlow, ChoreSubentryFlow, default_displays, display_entries, displays_schema
 from .const import (
     CONF_ESPHOME_ENTRY,
     CONF_FRIENDLY_NAME,
@@ -68,10 +70,17 @@ from .selection import (
     pick_by_type,
     summary,
 )
-from .todo import MAX_LISTS
-from .todo import shared as shared_todo_lists
+from .todo_lists import MAX_LISTS
+from .todo_lists import shared as shared_todo_lists
 
 ESPHOME_DOMAIN = "esphome"
+
+
+@callback
+def household_calendars(hass: HomeAssistant) -> list[str]:
+    """The calendars a new device starts with: those of the device changed last, among those that have any. The household chooses once."""
+    having = [entry for entry in hass.config_entries.async_entries(DOMAIN) if shared_calendars(entry.options)]
+    return shared_calendars(max(having, key=lambda entry: entry.modified_at).options) if having else []
 
 
 def esphome_key_for(hass: HomeAssistant, mac: str) -> tuple[str, str] | None:
@@ -110,7 +119,7 @@ async def _test_key(host: str, port: int, key: str, mac: str) -> str | None:
 
 
 class LumaShowConfigFlow(ConfigFlow, domain=DOMAIN):
-    """Adds a Show."""
+    """Adds a Show, or the one *Chores* entry."""
 
     VERSION = 1
 
@@ -145,6 +154,19 @@ class LumaShowConfigFlow(ConfigFlow, domain=DOMAIN):
         )
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        if chores_entry(self.hass):
+            return await self.async_step_display()
+        return self.async_show_menu(step_id="user", menu_options=["display", "chores"])
+
+    async def async_step_chores(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        await self.async_set_unique_id(UNIQUE_ID)
+        self._abort_if_unique_id_configured()
+        if user_input is None and display_entries(self.hass):
+            return self.async_show_form(step_id="chores", data_schema=displays_schema(self.hass, default_displays(self.hass)))
+        chosen = (user_input or {}).get(OPT_DISPLAYS, [])
+        return self.async_create_entry(title="Chores", data={CONF_KIND: KIND_CHORES}, options={OPT_DISPLAYS: chosen})
+
+    async def async_step_display(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         errors: dict[str, str] = {}
         if user_input is not None:
             self._host = user_input[CONF_HOST].strip()
@@ -160,7 +182,7 @@ class LumaShowConfigFlow(ConfigFlow, domain=DOMAIN):
                 self._abort_if_unique_id_configured(updates={CONF_HOST: self._host, CONF_PORT: self._port})
                 return await self._async_with_key()
         return self.async_show_form(
-            step_id="user",
+            step_id="display",
             data_schema=vol.Schema(
                 {
                     vol.Required(CONF_HOST): str,
@@ -210,7 +232,8 @@ class LumaShowConfigFlow(ConfigFlow, domain=DOMAIN):
             CONF_ESPHOME_ENTRY: esphome_entry,
             CONF_FRIENDLY_NAME: self._name,
         }
-        return self.async_create_entry(title=self._name, data=data)
+        chosen = household_calendars(self.hass)
+        return self.async_create_entry(title=self._name, data=data, options={OPT_CALENDARS: chosen} if chosen else {})
 
     # -- the key stopped working -----------------------------------------------------------------------------------------------------
 
@@ -251,8 +274,13 @@ class LumaShowConfigFlow(ConfigFlow, domain=DOMAIN):
 
     @staticmethod
     @callback
-    def async_get_options_flow(config_entry: Any) -> LumaShowOptionsFlow:
-        return LumaShowOptionsFlow()
+    def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
+        return ChoresOptionsFlow() if is_chores(config_entry) else LumaShowOptionsFlow()
+
+    @classmethod
+    @callback
+    def async_get_supported_subentry_types(cls, config_entry: ConfigEntry) -> dict[str, type[ConfigSubentryFlow]]:
+        return {SUBENTRY_CHORE: ChoreSubentryFlow} if is_chores(config_entry) else {}
 
 
 # ---------------------------------------------------------------------------------------------------------------------------------

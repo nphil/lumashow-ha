@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+from datetime import UTC, datetime
 from ipaddress import ip_address
 from typing import Any
 
@@ -44,6 +45,13 @@ def discovery(show: FakeShow, **properties: str) -> ZeroconfServiceInfo:
     )
 
 
+async def add_display(hass: HomeAssistant) -> Any:
+    """Adding by hand: the menu, and "A display" in it."""
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+    assert result["type"] is FlowResultType.MENU
+    return await hass.config_entries.flow.async_configure(result["flow_id"], {"next_step_id": "display"})
+
+
 def esphome_entry(hass: HomeAssistant, key: str | None = GOOD, unique_id: str = MAC) -> MockConfigEntry:
     entry = MockConfigEntry(domain="esphome", unique_id=unique_id, title="lumashow-abcdef", data={"noise_psk": key} if key else {})
     entry.add_to_hass(hass)
@@ -74,6 +82,23 @@ async def test_a_discovered_show_with_an_esphome_entry_is_added_without_typing_a
     assert result["result"].unique_id == MAC
     # Nothing is shared yet: the options are empty.
     assert result["options"] == {}
+
+
+async def test_a_new_show_starts_with_the_calendars_chosen_last_for_another_device_and_with_nothing_else(hass: HomeAssistant, show: FakeShow) -> None:
+    def other(mac: str, options: dict[str, Any], day: int) -> None:
+        entry = MockConfigEntry(domain=DOMAIN, unique_id=mac, data={}, options=options)
+        entry.modified_at = datetime(2026, 1, day, tzinfo=UTC)
+        entry.add_to_hass(hass)
+
+    chosen = ["calendar.holidays", "calendar.family"]
+    other("11:22:33:44:55:01", {"calendars": ["calendar.old"]}, 1)
+    other("11:22:33:44:55:02", {"calendars": chosen, "entities": ["light.kitchen"], "todo_lists": ["todo.groceries"], "share_alarms": True}, 2)
+    other("11:22:33:44:55:03", {"calendars": []}, 3)
+    esphome_entry(hass)
+    result = await discover(hass, show)
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["options"] == {"calendars": chosen}
 
 
 async def test_a_show_with_no_esphome_entry_asks_for_its_key_and_says_what_is_wrong_with_a_wrong_one(hass: HomeAssistant, show: FakeShow) -> None:
@@ -127,8 +152,8 @@ async def test_a_show_that_is_already_added_is_not_added_twice_and_its_new_addre
 
 async def test_adding_by_address_finds_out_what_the_show_is_and_uses_its_esphome_key(hass: HomeAssistant, show: FakeShow) -> None:
     esphome_entry(hass)
-    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
-    assert result["type"] is FlowResultType.FORM and result["step_id"] == "user"
+    result = await add_display(hass)
+    assert result["type"] is FlowResultType.FORM and result["step_id"] == "display"
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_HOST: " 127.0.0.1 ", CONF_PORT: show.port})
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["data"][CONF_MAC] == MAC and result["data"][CONF_KEY_SOURCE] == KEY_SOURCE_ESPHOME
@@ -136,7 +161,7 @@ async def test_adding_by_address_finds_out_what_the_show_is_and_uses_its_esphome
 
 
 async def test_adding_by_address_with_nothing_there_says_so(hass: HomeAssistant, socket_enabled: None) -> None:
-    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+    result = await add_display(hass)
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_HOST: "127.0.0.1", CONF_PORT: 1})
     assert result["type"] is FlowResultType.FORM and result["errors"] == {"base": "cannot_connect"}
 

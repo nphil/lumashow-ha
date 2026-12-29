@@ -47,7 +47,7 @@ On the LumaShow entry press **Configure**. The first line always says what you h
 | *What the Show may control* | Tick the kinds of thing it may act on; hold single entities read-only. |
 | *Sensitive actions*, *PIN* | Only if you want them (see below). |
 | *Notifications, cameras and alarms* | What else the Show is given. All off by default. |
-| *Calendars for the device* | Tick the calendars (Google, iCloud, Outlook, Local Calendar) whose events a LumaTV shows. None by default; see *Calendars*. |
+| *Calendars for the device* | Tick the calendars (Google, iCloud, Outlook, Local Calendar) whose events the device shows. A device you add later starts with the calendars you chose last for another one; the first has none. See *Calendars*. |
 | *To-do lists for the device* | Tick the to-do lists a wall's Family Hub shows and may change. None by default; see *To-do lists*. |
 | *Save* | Applies it. No restart. |
 
@@ -111,6 +111,8 @@ A device that draws a calendar (a LumaTV) can show the events of calendars you c
 1. Add the calendars to Home Assistant with its own integrations (*Settings › Devices & services*: Google Calendar, CalDAV for iCloud, Microsoft 365 or Outlook, Local Calendar, ...). Home Assistant is the one place the calendars live; the device never signs in anywhere.
 2. On the device's entry: *Configure › **Calendars for the device***, tick the calendars (at most 8; the *LumaShow alarms* calendar is never offered), *Save*.
 
+A device you add later starts with the calendars you chose last for another device; change or clear them there. Nothing else is taken over.
+
 The device gets the events from 35 days back to 400 days ahead (title, time, place, description) and cannot change them: add or change an event in Home Assistant. Home Assistant sends a calendar's events when the device connects, when the calendar changes (at most once every three minutes per calendar) and every 15 minutes. The protocol is in [`docs/protocol.md`](docs/protocol.md) §10e.
 
 ## To-do lists
@@ -121,6 +123,15 @@ A device that draws lists (a wall's Family Hub) can show the to-do lists you cho
 2. On the device's entry: *Configure › **To-do lists for the device***, tick the lists (at most 8), *Save*.
 
 The device gets the items of those lists only (text, done, due date, note) and can change them only as far as each list itself can. Changes go through Home Assistant's `todo` services and show in the logbook under the device's name. Home Assistant sends a list when the device connects, when the list changes (at most once a second per list) and every 15 minutes. The protocol is in [`docs/protocol.md`](docs/protocol.md) §10f.
+
+## Chores from your devices
+
+A full waste drawer can put *Empty the waste drawer* on your to-do list by itself, and tick it when somebody has emptied it. Once:
+
+1. *Settings › Devices & services › **Add integration** › LumaShow › **Chores from your devices***, and tick the displays that show the list. There is one such entry.
+2. On its page, ***Add chore***. Ready-made chores are offered first when their devices are found (the waste drawer, litter level, litter hopper and lasers of a Litter-Robot, from the integration Poobots), each one tap. *Something else* asks for a name, an entity and when it is due: on, off, above or below a number (the chore ends again 5 % past it), or some states of a list; and for how long (0 minutes for on and off, 10 for numbers).
+
+The result is the to-do list **Chores**. A chore's item is there while its condition holds (for its time), dated that day, saying since when; it is ticked when the condition ends. Ticking it yourself keeps it ticked until the condition has ended and begun again. An entity that is unavailable or unknown changes nothing, and neither does a restart. Ticked items leave the list after a week. Automations can add items of their own with `todo.add_item`; they stay until ticked. The displays you named have the list without its being ticked for them again, and draw its items as chores (a wall's chore wheel). Which displays: the entry's *Configure*.
 
 ## Privacy and security
 

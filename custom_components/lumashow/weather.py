@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING, Any, Final
 from homeassistant.const import ATTR_ENTITY_ID
 from homeassistant.core import Event, HomeAssistant, State, callback
 from homeassistant.helpers import entity_registry as er
-from homeassistant.helpers.event import async_track_state_change_event, async_track_time_interval
+from homeassistant.helpers.event import async_call_later, async_track_state_change_event, async_track_time_interval
 
 from .const import OPT_SHARE_WEATHER, OPT_WEATHER_ENTITY
 
@@ -260,15 +260,13 @@ class _Watch:
 
     @callback
     def _changed(self, event: Event) -> None:
-        if self._due:
-            return
-        from homeassistant.helpers.event import async_call_later
+        if self._due is None:
+            self._due = async_call_later(self.hass, DEBOUNCE, self._settled)
 
-        def fire(_now: Any) -> None:
-            self._due = None
-            self.hub.spawn_module_call(self.push_snapshot, "lumashow module weather snapshot")
-
-        self._due = async_call_later(self.hass, DEBOUNCE, fire)
+    @callback
+    def _settled(self, _now: Any) -> None:
+        self._due = None
+        self.hub.spawn_module_call(self.push_snapshot, "lumashow module weather snapshot")
 
     @callback
     def _tick(self, _now: Any) -> None:

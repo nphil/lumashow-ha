@@ -285,7 +285,7 @@ internet for it.
 ## 10e. `calendar` (module version 1)
 
 The events of the calendars the person shared with a device, for a device that draws a calendar (a LumaTV's Home card and calendar page). **Offered only when the
-person ticked at least one calendar for that device** (*Calendars for the device* in the options of its entry; none by default, at most 8) and only while the device
+person ticked at least one calendar for that device** (*Calendars for the device* in the options of its entry; at most 8; a new device starts with those chosen last for another device, the first with none) and only while the device
 registered a handler. The person chooses in Home Assistant, never on the device: the device gets no list of the other calendars and has no message that changes the choice. It is
 **read-only**: nothing here adds, changes or deletes an event. The calendars are Home Assistant's own `calendar.*` entities (Google, iCloud, Outlook, Local Calendar, ...);
 `calendar.lumashow_alarms` (§10) is never shared as a calendar. The device needs no account, no address and no token.
@@ -316,11 +316,13 @@ The to-do lists the person shared with a device, for a device that draws lists (
 device** (*To-do lists for the device* in the options of its entry; none by default, at most 8) and only while the device registered a handler. The person chooses in Home
 Assistant, never on the device: the device gets no list of the others. The lists are Home Assistant's own `todo.*` entities. On a ticked list the device may add, change, tick and
 delete items, as far as the list itself can (`can`).
+The list **Chores** of the integration's own *Chores* entry is also offered to the devices that entry names, without being ticked for each (its items come and go by the sensors of the
+house); its `snapshot` says `"kind": "chores"`.
 
 | Message | Direction | Fields |
 |---|---|---|
 | `list` | integration → device | `lists`: [`id` (the to-do entity), `name`] in the order the person ticked them. Sent when the session begins and after a `list` request. |
-| `snapshot` | integration → device | `list`, `rev`, `part`, `more`, `available`, `name`, `at` (seconds since the epoch of the send), `can` (of `add`, `edit`, `delete`, `due`), `items` (one part). |
+| `snapshot` | integration → device | `list`, `rev`, `part`, `more`, `available`, `name`, `at` (seconds since the epoch of the send), `kind`? (`chores`; absent: an ordinary list; also on `available: false`), `can` (of `add`, `edit`, `delete`, `due`), `items` (one part). |
 | `refresh` | device → integration | `list` (an entity of `list`; absent: all of them) asks for `snapshot` again, answered at most every 10 s per list. |
 | `change` | device → integration | `op` (a number of the device's), `list`, `do`: `add` {`text`, `due`?}, `edit` {`id`, `text`?, `done`?, `due`?}, `delete` {`id`}. |
 | `result` | integration → device | `op`, `ok`, `error`? (one sentence a person can read). |
